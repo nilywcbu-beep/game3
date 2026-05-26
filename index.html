@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>未知囚籠 (Text-Based BL Game)</title>
+    <style>
+        body {
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            line-height: 1.8;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            transition: background-color 0.3s;
+            overflow-x: hidden;
+        }
+
+        #game-container {
+            max-width: 700px;
+            width: 100%;
+            background-color: #121212;
+            padding: 40px;
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+            border: 1px solid #222;
+            position: relative;
+        }
+
+        h1 {
+            color: #fff;
+            text-align: center;
+            font-size: 24px;
+            margin-bottom: 30px;
+            letter-spacing: 2px;
+        }
+
+        .story-p {
+            margin-bottom: 20px;
+            font-size: 16px;
+            text-align: justify;
+        }
+
+        .highlight {
+            color: #ff3333;
+            font-weight: bold;
+        }
+
+        /* 恐嚇字句特效 */
+        .scare-text {
+            background-color: #000;
+            color: #ff0000;
+            font-weight: bold;
+            padding: 2px 6px;
+            border: 1px solid #ff0000;
+            display: inline-block;
+            animation: flicker 0.5s infinite alternate;
+        }
+
+        /* 一閃而過的文字 */
+        .flash-text {
+            color: #550000;
+            font-size: 13px;
+            display: block;
+            height: 20px;
+            margin-top: 10px;
+            font-weight: bold;
+            opacity: 0;
+            animation: flash 3s infinite;
+        }
+
+        .choices-container {
+            margin-top: 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        button {
+            background-color: #1a1a1a;
+            color: #ccc;
+            border: 1px solid #444;
+            padding: 14px 20px;
+            font-size: 15px;
+            text-align: left;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: all 0.2s ease;
+            line-height: 1.4;
+        }
+
+        button:hover {
+            background-color: #ff3333;
+            color: #fff;
+            border-color: #ff3333;
+            box-shadow: 0 0 10px rgba(255, 51, 51, 0.4);
+        }
+
+        /* 網頁震動動畫 */
+        @keyframes shake {
+            0% { transform: translate(2px, 2px) rotate(0deg); }
+            10% { transform: translate(-2px, -3px) rotate(-1deg); }
+            20% { transform: translate(-4px, 0px) rotate(1deg); }
+            30% { transform: translate(0px, 3px) rotate(0deg); }
+            40% { transform: translate(2px, -2px) rotate(1deg); }
+            50% { transform: translate(-2px, 3px) rotate(-1deg); }
+            60% { transform: translate(-4px, 2px) rotate(0deg); }
+            70% { transform: translate(3px, 2px) rotate(-1deg); }
+            80% { transform: translate(-2px, -2px) rotate(1deg); }
+            90% { transform: translate(3px, 3px) rotate(0deg); }
+            100% { transform: translate(2px, -3px) rotate(0deg); }
+        }
+
+        .shaking {
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes flicker {
+            0% { opacity: 0.8; }
+            100% { opacity: 1; text-shadow: 0 0 8px #ff0000; }
+        }
+
+        @keyframes flash {
+            0%, 90%, 100% { opacity: 0; }
+            93%, 96% { opacity: 1; }
+        }
+
+        .status {
+            font-size: 12px;
+            color: #444;
+            text-align: right;
+            margin-top: 30px;
+            border-top: 1px solid #222;
+            padding-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="story-content"></div>
+    <div id="choices" class="choices-container"></div>
+    <div id="status-bar" class="status"></div>
+</div>
+
+<script>
+    // 遊戲核心數據狀態
+    let love = 0; 
+    let obedience = 0; 
+    let resistance = 0; 
+
+    const storyData = {
+        start: {
+            text: `<p class="story-p">夕陽西下，作為高中生的你（Kyo）正走在熟悉的下課回家路上。耳機裡播著音樂，你正輕鬆地想著晚餐該吃些什麼。</p>
+            <p class="story-p">突然，頭頂上方的重力彷彿被瞬間抽空，一道冰冷而刺眼的藍光將你死死籠罩。你甚至來不及發出尖叫，意識便墜入了無底的黑暗深淵。</p>
+            <p class="story-p">……</p>
+            <p class="story-p">當你再度睜開眼時，四周亮得扭曲。那是一種超乎常理的明亮，沒有任何陰影，四周牆面彷彿由某種流動的白光組成。你發現自己正躺在冰冷的金屬平台上，雙手雙腳被沉重、冰冷的未知材質牢牢束縛著，完全無法動彈。</p>
+            <p class="story-p">「你醒了，我可愛的地球生物。」</p>
+            <p class="story-p">一個低沉、優雅且溫柔得令人毛骨悚然的聲音在房間內響起。一位自稱是外星王子、名叫 Ren 的男子不知何時已站在你的身側。他的語氣溫文爾雅，緩緩宣布著荒謬的事實：「從今天起，你就是我的專屬寵物了。這座星艦，將是你唯一的宇宙。」</p>
+            <span class="flash-text">你逃不掉的你逃不掉的你逃不掉的</span>`,
+            effects: ["shake"],
+            choices: [
+                { text: "「開什麼玩笑！放開我！你知道這是綁架嗎？！」（激烈反抗）", target: "resist_1" },
+                { text: "咬緊牙關，身體顫抖，試圖用溫順恐懼的眼神望著他。（展現順從）", target: "sub_1" },
+                { text: "冷靜地直視他，試圖談判：「王子殿下，把我當寵物對你而言有什麼價值？」", target: "calm_1" }
+            ]
+        },
+
+        resist_1: {
+            text: `<p class="story-p">你瘋狂地掙扎著，金屬銬環與你的手腕劇烈摩擦，擦出一道道火辣辣的紅痕。Ren 看著你反抗的模樣，非但沒有生氣，反而溫柔地笑了。</p>
+            <p class="story-p">他冰冷修長的手指輕輕撫上你的臉頰，動作輕柔得像在對待易碎的玻璃，但那指尖的精神溫度卻低得讓你全身上下發顫。</p>
+            <p class="story-p">他的手指順著你的臉頰下滑，停在你的喉結上，微微施加了一點壓力。那一瞬間，你感受到了實質的死亡威脅。</p>
+            <p class="story-p"><span class="scare-text">只要稍稍用力，脖子就會折斷。</span></p>`,
+            effects: [],
+            vars: { resistance: 2, love: 1 },
+            choices: [
+                { text: "狠狠地朝他的手指咬過去！", target: "bite_ren" },
+                { text: "感受到窒息感，立刻軟化下來，洩氣地急促喘息。", target: "soften_1" }
+            ]
+        },
+
+        sub_1: {
+            text: `<p class="story-p">你收起所有的鋒芒，將自己偽裝成一隻毫無反抗能力的受驚小動物。你用顫抖的眼神看著他，眼角因為恐懼而泛起生理性的淚光。</p>
+            <p class="story-p">Ren 發出了一聲愉悅的低吟。他俯下身，冰冷的呼吸拂過你的耳畔，激起你一陣強烈的戰慄。</p>
+            <p class="story-p">「真是聰明的小傢伙。懂得服從主人，才能免受不必要的痛苦。」他那修長的手指順著你被束縛的制服領口滑入，冰冷的觸感直接貼上你溫熱的鎖骨，輕柔地撫摸著，帶來一陣夾雜著恐懼的酥麻感。</p>
+            <p class="story-p">「你的心跳好快……是在害怕我，還是……在期待我對你做些什麼？」</p>`,
+            effects: [],
+            vars: { obedience: 2, love: 2 },
+            choices: [
+                { text: "羞恥地閉上眼睛，小聲哀求：「請……請不要這樣……」", target: "plead_1" },
+                { text: "主動用脖頸去貼合他的掌心，試圖博取更多好感。", target: "seduce_1" }
+            ]
+        },
+
+        calm_1: {
+            text: `<p class="story-p">你強迫自己冷靜下來。對話是獲取情報唯一的手段。Ren 微微挑眉，似乎對你超乎常人的冷靜感到一絲驚訝。他優雅地收回手，雙手交疊。</p>
+            <p class="story-p">「價值？」Ren 輕笑一聲，「在我的母星，圈養未知的低等智慧生物是一種高雅的娛樂。而你，擁有純淨的靈魂波動。當你恐懼、渴望或痛苦時，所散發出的精神信號，對我來說是最美味的調劑。」</p>
+            <p class="story-p">他再次走近，俯身將臉湊到極近的距離，你甚至能聞到他身上散發出一種冰冷、類似迷迭香卻更具侵略性的未知香氣。</p>
+            <p class="story-p">「所以，你的價值取決於你能帶給我多少樂趣。<span class="highlight">明白了嗎，我的小寵物？</span>」</p>`,
+            effects: [],
+            vars: { love: 1 },
+            choices: [
+                { text: "「如果我能讓你感到更有趣，你能給我一定程度的自由嗎？」", target: "deal_1" },
+                { text: "「既然只是娛樂，那不如我們來玩個更刺激的遊戲？」", target: "game_1" }
+            ]
+        },
+
+        bite_ren: {
+            text: `<p class="story-p">你猛地張口，狠狠咬住他停留在你唇邊的手指！你用盡了全身的力氣，直到品嚐到一絲冰冷、帶著奇特甜味的藍色血液。</p>
+            <p class="story-p">整個房間的燈光突然<span class="scare-text">瞬間切換成血紅色</span>！</p>
+            <p class="story-p">Ren 的臉色沉了下來，溫柔的面具瞬間碎裂。他沒有抽回手，而是任由你咬著，另一隻手卻猛然掐住你的下巴，強迫你張開嘴。「野獸咬傷主人，是需要接受烙印與懲罰的。」</p>
+            <p class="story-p">他指尖的藍色血液順著你的喉嚨下滑，你感到一股灼熱的劇痛在胃裡炸開，彷彿有什麼活物在你的內臟裡蠕動！</p>
+            <span class="flash-text">牠在吃你的內臟牠在吃你的內臟</span>`,
+            effects: ["shake"],
+            vars: { resistance: 5, love: -3 },
+            choices: [
+                { text: "痛苦地慘叫，身體因劇痛而瘋狂痙攣。", target: "pain_loop" },
+                { text: "強忍著劇痛，狠狠瞪著他，絕不屈服！", target: "bad_end_1" }
+            ]
+        },
+
+        soften_1: {
+            text: `<p class="story-p">感覺到窒息的危險，你立刻停止了掙扎，身體徹底放鬆，任由他擺佈。Ren 滿意地收回力道，溫柔地揉了揉你被掐紅的脖子。</p>
+            <p class="story-p">「這就對了。乖乖聽話，我會給你最極致的寵愛。」</p>
+            <p class="story-p">他伸出舌尖，輕輕舔舐過你因為掙扎而滲出汗水的頸項。那滑膩、冰冷的觸感讓你忍不住發出了一聲羞恥的低吟。他的手開始解開你高中制服的鈕扣，一顆、兩顆……敏感的肌膚暴露在冰冷的空氣中。「你看，你的身體比你的嘴誠實多了。」</p>`,
+            effects: [],
+            vars: { obedience: 2, love: 2 },
+            choices: [
+                { text: "別過頭去，任由他冰冷的手指在身上遊走，試圖尋找逃跑的機關。", target: "search_escape" },
+                { text: "迎合他的動作，發出迎合的喘息，藉此放鬆他的戒心。", target: "pleasure_route" }
+            ]
+        },
+
+        plead_1: {
+            text: `<p class="story-p">你羞恥地閉上眼哀求，那微弱、帶著哭腔的聲音一瞬間極大地取悅了他。</p>
+            <p class="story-p">「不要這樣？那要怎麼樣呢？」Ren 的聲音帶著一絲殘酷的玩弄。他不知從哪裡拿出了一個冰冷的金屬項圈，不由分說地扣在了你的脖子上。</p>
+            <p class="story-p">*喀擦。*</p>
+            <p class="story-p">項圈瞬間收緊，完美貼合。一陣奇異的電流從項圈傳遍全身，你感到雙腿發軟，所有的力氣都被抽空，甚至連大腦都開始變得模糊。「這個項圈會記錄你所有的快感與恐懼。現在，你是完整的我所有物了。」</p>`,
+            effects: ["shake"],
+            vars: { obedience: 3, love: 3 },
+            choices: [
+                { text: "在電流的刺激下，理智逐漸崩潰，向他索求更多觸碰。", target: "broken_sub" },
+                { text: "咬破舌尖利用疼痛保持一絲清醒，假裝昏迷。", target: "fake_faint" }
+            ]
+        },
+
+        seduce_1: {
+            text: `<p class="story-p">你主動將脖子貼上他的掌心，眼神帶著一絲挑逗與瘋狂。既然逃不掉，不如將這位高高在上的王子拉下水。</p>
+            <p class="story-p">Ren 的眼神暗了下來，那雙深邃的眼眸中閃爍著危險的光芒。「哦？主動誘惑捕食者……地球人，你很有膽量。」</p>
+            <p class="story-p">他粗暴地扯開你的制服，將你整個人從金屬平台上拉了起來——束縛帶竟然在不知不覺中解開了。他將你緊緊禁錮在懷中，冰冷而強硬的吻猛烈地落了下來，粗暴地掠奪著你口腔中的氧氣。</p>
+            <p class="story-p">這不是溫源的親吻，而是一場<span class="highlight">充斥著佔有與撕咬的掠奪</span>。你感到呼吸困難，靈魂彷彿要被他生生吸出體外。</p>`,
+            effects: [],
+            vars: { love: 5, obedience: 2 },
+            choices: [
+                { text: "熱烈地回應這個吻，雙手攀上他的肩膀，深入這場激情的深淵。", target: "passion_route" },
+                { text: "趁他沉溺於吻中，拔下制服上的金屬別針，狠狠刺向他的頸側！", target: "betrayal_1" }
+            ]
+        },
+
+        deal_1: {
+            text: `<p class="story-p">「自由？」Ren 像是聽到了什麼有趣的詞彙。「寵物是不需要自由的。不過，如果你能一直保持這份冷靜，我可以允許你在這間房間裡自由活動。」</p>
+            <p class="story-p">他按下了某個開關，你手腳的束縛瞬間解開。你揉著酸痛的手腕站了起來，然而，眼前的門緊閉著，周圍都是高科技的未知設備。</p>
+            <p class="story-p">Ren 坐在一旁的沙發上，優雅地單手托腮，用一種看著迷宮中白老鼠的眼神看著你。「現在，取悅我吧。或者，試著逃離這裡？」</p>
+            <span class="flash-text">四周都是監視器死路一條</span>`,
+            effects: [],
+            vars: { love: 2 },
+            choices: [
+                { text: "走向牆角的控制面板，試圖破解外星文字密碼。", target: "hack_panel" },
+                { text: "走到 Ren 的身前，坐上他的膝蓋，用肉體作為談判的籌碼。", target: "body_deal" }
+            ]
+        },
+
+        game_1: {
+            text: `<p class="story-p">「刺激的遊戲？」Ren 的興趣被你徹底勾了起來。「我很期待。你想玩什麼？」</p>
+            <p class="story-p">你深吸一口氣：「猜心。如果我能猜中你想對我做什麼，你今天就不能碰我；如果我輸了，任憑處置。」</p>
+            <p class="story-p">Ren 哈哈大笑，那笑容英俊卻充滿了冰冷的瘋狂。「好，太有趣了。但我現在腦子裡想的事情有兩百多種，你覺得，我最想做的是哪一件？」</p>
+            <p class="story-p">整個房間的燈光突然暗了下來，四周響起了未知生物的低吟聲，令人毛骨悚然。</p>
+            <p class="story-p"><span class="scare-text">他在想著怎麼把你解剖。</span></p>`,
+            effects: ["shake"],
+            vars: { love: 3, resistance: 1 },
+            choices: [
+                { text: "「你想用最殘忍的方式殺了我，感受我的絕望。」", target: "guess_kill" },
+                { text: "「你想佔有我，讓我徹底墮落成離不開你的禁臠。」", target: "guess_sex" }
+            ]
+        },
+
+        pain_loop: {
+            text: `<p class="story-p">你在金屬平台上痛苦地翻滾，內臟裡的灼熱感讓你生不如死。Ren 站在一旁，用一種近乎狂熱的眼神記錄著你的痛苦。「多麼美麗的哀鳴……這就是你反抗我的代價。」</p>
+            <p class="story-p">他走過來，將沾滿你淚水與汗水的手指放進自己嘴裡品嚐。「求我，Kyo。只要你求我，我就讓痛苦停下來。」</p>`,
+            choices: [
+                { text: "「求你……救我……幫幫我……主人……」", target: "broken_sub" },
+                { text: "「去死吧……外星怪物……」", target: "bad_end_1" }
+            ]
+        },
+
+        search_escape: {
+            text: `<p class="story-p">你一邊忍受著他游走的手指，一邊用餘光瘋狂打量四周。突然，你注意到他腰間掛著一個閃爍著綠光的晶片。那可能就是解開所有鎖定的鑰匙！</p>
+            <p class="story-p">然而，Ren 注意到了你的視線。他嘴角的笑意擴大，直接將你的雙手反剪在身後，將你壓在冰冷的牆面上。「在看這裡嗎？想要這個？那得看你願意付出什麼來換了……」他的身體沉沉地壓了上來，權威與快感交織。</p>`,
+            choices: [
+                { text: "不顧一切地伸手去搶那枚晶片！", target: "rush_chip" },
+                { text: "徹底放棄抵抗，反手抱住他，引導他進入最後的瘋狂。", target: "passion_route" }
+            ]
+        },
+
+        pleasure_route: {
+            text: `<p class="story-p">你開始主動配合，發出甜美而破碎的喘息。Ren 的動作變得越來越粗暴，卻也越來越沉溺。外星的高科技束縛在這一刻彷彿成了最催情的道具。</p>
+            <p class="story-p">他的觸碰帶有某種精神污染，每一次撫摸都讓你的大腦產生幻覺，體內的荷爾蒙徹底失控。「哈……Kyo，你真是一件完美的藝術品……」他的防備心降到了最低，這是一個關鍵時刻。</p>`,
+            choices: [
+                { text: "趁他意亂情迷，用盡最後的力氣掙脫，撞向大門開關！", target: "escape_run" },
+                { text: "沉溺在這種跨越物種的極致快感中，與他一同墜落。", target: "good_end_3" }
+            ]
+        },
+
+        broken_sub: {
+            text: `<p class="story-p">在電流與精神藥物的雙重折磨下，你的理智徹底崩塌了。你的雙眼失去了高中的純真，變得空洞而失神。你像一隻真正的寵物一樣，用頭去蹭著 Ren 的掌心，嘴裡呢喃著破碎的字句，索求著他的施捨。</p>
+            <p class="story-p">Ren 露出了無比病態且滿足的笑容。「真乖。我的好孩子。」</p>`,
+            choices: [
+                { text: "點擊迎接你的命運...", target: "bad_end_2" }
+            ]
+        },
+
+        fake_faint: {
+            text: `<p class="story-p">你咬破舌尖，靠著血腥味和劇痛保持清醒，隨後身體一軟，假裝昏死過去。Ren 微微一愣，眉頭皺起。他伸出手探查你的呼吸。「嗯？精神負荷到極限了嗎？」</p>
+            <p class="story-p">他解開了你的項圈，將你抱了起來，準備移到更舒適的醫療艙。這正是你唯一的機會！</p>`,
+            choices: [
+                { text: "睜開眼，用手肘重擊他的咽喉，搶奪晶片逃跑！", target: "escape_success" },
+                { text: "繼續裝死，等待他帶你進入更深處的區域。", target: "hidden_route" }
+            ]
+        },
+
+        passion_route: {
+            text: `<p class="story-p">你們在明亮的房間內展開了近乎瘋狂的肉體糾纏。沒有衣物的阻隔，他冰冷的肌膚與你滾燙的體溫激烈碰撞。這是一場披著浪漫外衣的強暴，又是一場心甘情願的墮落。</p>
+            <p class="story-p">他的每一次佔有都伴隨著精神的刻印，你痛得流淚，卻又在極端的刺激下達到了高潮。「你是我的……生生世世，你的靈魂都屬於我。」Ren 在你耳邊低吼，聲音裡多了一絲执著。</p>`,
+            choices: [
+                { text: "點擊迎接最終的命運", target: "check_passion_end" }
+            ]
+        },
+
+        betrayal_1: {
+            text: `<p class="story-p">*噗嗤。*</p>
+            <p class="story-p">你隱藏的金屬別針精準地刺入了 Ren 的頸側。藍色的血液噴湧而出，濺在你的臉上，帶來刺骨的冰冷。Ren 的動作僵住了。他不敢置信地看著你，隨後，他的眼神由震驚轉為極度的狂怒。「你……竟然敢傷害我？！」</p>
+            <p class="story-p">整個星艦拉響了刺耳的紅色警報！<span class="scare-text">警報！警報！檢測到皇室成員遭受攻擊！</span></p>`,
+            effects: ["shake"],
+            choices: [
+                { text: "趁亂拔腿就跑！", target: "bad_end_4" },
+                { text: "絕望地看著狂暴的他，等待制裁。", target: "bad_end_5" }
+            ]
+        },
+
+        hack_panel: {
+            text: `<p class="story-p">你衝到控制面板前，瘋狂地敲擊著那些未知的符號。【錯誤】【錯誤】【錯誤】屏幕上亮起血紅色的字體。背後傳來 Ren 優雅的腳步聲。</p>
+            <p class="story-p">「地球的科技落後我們數萬年，你覺得你解得開嗎？」他從背後抱住你，將你死死鎖在面板前，一隻手強硬地分開你的雙腿……</p>`,
+            choices: [
+                { text: "點擊迎接命運...", target: "bad_end_6" }
+            ]
+        },
+
+        body_deal: {
+            text: `<p class="story-p">你主動坐上了 Ren 的膝蓋，雙手環繞住他的脖子，跨坐在他身上。「讓我高興，我就給你想要的。」你低語。Ren 感受著你的主動，呼吸變得粗重。他將你緊緊按在懷裡，開始了無度的索求。在交易的背後，是靈魂的逐漸沉淪……</p>`,
+            choices: [
+                { text: "點擊確認交易結局...", target: "good_end_2" }
+            ]
+        },
+
+        guess_kill: {
+            text: `<p class="story-p">「哈哈哈哈！」Ren 瘋狂大笑，「猜錯了！我怎麼捨得殺了你？不過……既然你提到了殘忍，那不如……」</p>
+            <p class="story-p">他拍了拍手，金屬平台突然伸出無數細小的針頭，刺入你的皮膚，開始強行抽取你的記憶與情感。你眼前的世界開始崩解，你忘記了你是高中生，忘記了地球，只剩下一片虛無。</p>`,
+            choices: [
+                { text: "點擊迎接命運...", target: "bad_end_7" }
+            ]
+        },
+
+        guess_sex: {
+            text: `<p class="story-p">Ren 的笑聲戛然而止。他死死盯著你，隨後優雅地站起身，開始解開自己的衣扣。「你猜對了。既然你這麼了解我……那這個遊戲，就由你用身體來玩到最後吧。」那一天，明亮的房間裡充斥著無法言說的支配與痛楚。</p>`,
+            choices: [
+                { text: "點擊迎接命運...", target: "good_end_1" }
+            ]
+        },
+
+        rush_chip: {
+            text: `<p class="story-p">你趁他不備，猛地伸手奪下了他腰間的晶片！隨後不顧一切地衝向艙門，將晶片按在感應區上！*嗶——艙門開啟。*你看到了外面是一條長長的走廊，而走廊盡頭竟然是一個逃生艙！</p>`,
+            choices: [
+                { text: "跳入逃生艙，啟動發射！", target: "escape_success" },
+                { text: "被後方射來的藍色光束擊中背部。", target: "bad_end_8" }
+            ]
+        },
+
+        escape_run: {
+            text: `<p class="story-p">你用盡最後一絲力氣撞開他，按下了大門開關，瘋狂地在星艦走廊中奔跑。背後沒有腳步聲，只有 Ren 那迴盪在廣播裡的溫柔笑聲：「跑吧，我的小寵物。這艘船全在我的掌控之中，你能跑到哪裡去呢？」你跑到了盡頭，眼前是一扇氣閘門，外面是冰冷絕美的宇宙真空。</p>`,
+            choices: [
+                { text: "絕望地回頭。", target: "bad_end_9" },
+                { text: "打開氣閘門，寧死不當寵物！", target: "hidden_end_2" }
+            ]
+        },
+
+        escape_success: {
+            text: `<p class="story-p">你成功跳入了逃生艙，按下了紅色啟動鈕！逃生艙急速彈射而出，將那艘巨大的星艦拋在後方。幾天後，逃生艙墜落回地球的海域，你被搜救隊救起。你回到了高中生活，每天正常上下課。</p>
+            <p class="story-p">然而……每當夜深人靜，你總覺得窗外有一雙冰冷的眼睛在注視著你。摸摸脖子，那裡似乎還殘留著被冰冷手指撫摸的觸感，以及一聲若有似無的呢喃：『找到你了。』</p>
+            <hr>
+            <h2 class="highlight">結局一：【重回人間的詛咒】(逃脫結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        hidden_route: {
+            text: `<p class="story-p">你繼續裝死。Ren 將你抱進了一個充滿神祕液體的巨大培養槽中。當液體包裹你時，你沒有窒息，反而在腦中聽到了整艘星艦的核心主控共鳴。你睜開眼，瞳孔變成了詭異的藍色。你反過來控制了防禦系統，將 Ren 逼入了死角。</p>
+            <p class="story-p">「現在，誰是寵物？」你微笑。Ren 跪倒在你面前，眼中閃爍著病態的狂熱與臣服：「尊貴的神明，我願成為您的奴僕。」</p>
+            <hr>
+            <h2 class="highlight">結局十：【弒神反噬的至高主宰】(隱藏結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_1: {
+            text: `<p class="story-p">你至死不屈的眼神徹底激怒了 Ren。「既然無法馴服，那就成為我身體的一部分吧。」他優雅地拿出一把發光的解剖刀，溫柔地割開了你的皮肉。你清醒地看著自己被他融合，融入了他的血肉之中。</p>
+            <hr>
+            <h2 class="highlight">結局二：【融於血肉的永恆】(被吃掉結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_2: {
+            text: `<p class="story-p">你徹底失去了人類的理智，淪為一隻只會搖尾乞憐的寵物。Ren 每天用金屬鏈條牽著你，在星艦上向他的同族展示。你躺在方腳邊，靠著對方的賞賜度日。</p>
+            <hr>
+            <h2 class="highlight">結局三：【禁錮星空之犬】(完全玩物結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        good_end_1: {
+            text: `<p class="story-p">你猜中了。Ren 履行了承諾，但他用更激進的方式佔有了你。在無休止的肉體折磨與交歡中，你產生了嚴重的斯德哥爾摩症候群。你開始離不開對方的溫度，每當他離開這間房間，你就會瘋狂地抓撓大門。你成為了他最寵愛的玩具。</p>
+            <hr>
+            <h2 class="highlight">結局四：【斯德哥爾摩的慾海】(肉體玩物結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        good_end_2: {
+            text: `<p class="story-p">你用肉體作為籌碼，成功換取了在星艦上的高規格待遇。Ren 對你迷戀不已，甚至開始聽取你的建議。你穿著華麗的外星服飾，坐在他的王座之側。雖然你依舊無法離開這艘船，但你已經成了這裡實質上的地下主人。</p>
+            <hr>
+            <h2 class="highlight">結局五：【金絲雀的交易密約】(利益共生結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        good_end_3: {
+            text: `<p class="story-p">跨越了物種與強迫的界線，在無數次的靈魂交融中，Ren 瘋狂地愛上了你，而你也接納了他。他解開了你所有的束縛，與你並肩站在星艦的指揮艙，共同俯瞰著浩瀚的銀河。他封你為他的唯一伴侶。</p>
+            <hr>
+            <h2 class="highlight">結局六：【銀河彼端的愛冠】(真愛結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_4: {
+            text: `<p class="story-p">你還沒跑出走廊，就被無數全副武裝的外星衛兵團團圍住。因為傷害了皇族，你被判定為危險害獸。他們沒有任何猶豫，直接用等離子槍將你蒸發成了一團虛無的灰燼。</p>
+            <hr>
+            <h2 class="highlight">結局七：【蒸發於長廊的灰燼】(慘死結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_5: {
+            text: `<p class="story-p">狂暴的 Ren 親手掐斷了你的四肢，並用外星醫療技術讓你保持清醒。他將你泡在透明罐子裡，放在他的床頭。「既然不聽話，那就做成標本，永遠看著我吧。」</p>
+            <hr>
+            <h2 class="highlight">結局八：【床頭的活體標本】(驚悚殘疾結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_6: {
+            text: `<p class="story-p">密碼出錯觸發了強烈電擊，你軟倒在控制面板前。Ren 從後方徹底佔有了你。背叛與失敗的雙重打擊讓你的精神徹底崩潰。此後的日子裡，你只是個會迎合對方動作的空殼。</p>
+            <hr>
+            <h2 class="highlight">結局九：【失去靈魂的精緻人偶】(崩潰結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_7: {
+            text: `<p class="story-p">記憶被抽乾後，你忘記了一切。Ren 將你隨手丟棄在一個未知的荒涼廢棄星球上。你像一隻野獸一樣在垃圾堆中翻找食物，直到凍死在異星的寒冬中。</p>
+            <hr>
+            <h2 class="highlight">結局十（次）：【異星荒野的無名殘骸】(放逐結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_8: {
+            text: `<p class="story-p">背部中彈的你倒在地上，動彈不得。Ren 慢慢走過來，居高臨下地看著你。「想逃？我會抽乾你的脊髓，讓你這輩子都只能躺在我懷裡。」他實踐了他的諾言。</p>
+            <hr>
+            <h2 class="highlight">結局十一：【折翼的蠕動之囚】(殘虐結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        bad_end_9: {
+            text: `<p class="story-p">看著前方冰冷的太空，你絕望地回了頭。Ren 就站在走廊那頭看著你。你終究失去了逃跑的勇氣，順從地走回他身邊。這一次，他再也不會解開你的鎖鏈。</p>
+            <hr>
+            <h2 class="highlight">結局十二：【被折斷的逃雁】(屈服結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        hidden_end_2: {
+            text: `<p class="story-p">你果斷打開了氣閘門。強大的吸力將你瞬間扯入太空。在失去意識、肺部炸裂的前一秒，你看到 Ren 臉上露出了這輩子最驚恐、絕望且痛苦的表情——他伸長了手，卻永遠抓不到你。你死去了，但你贏得了絕對的自由。</p>
+            <hr>
+            <h2 class="highlight">結局十三：【真空綻放的自由之花】(壯烈隱藏結局)</h2>`,
+            choices: [{ text: "結束遊戲", target: "game_over" }]
+        },
+
+        check_passion_end: {
+            text: `<p class="story-p">靈魂與肉體的雙重激盪來到了終點。Ren 對你的執念已經深入骨髓。系統正在結算他對你的好感度與你的屈服程度……</p>`,
+            choices: [
+                { text: "查看最終命運", target: "eval_passion" }
+            ]
+        },
+
+        eval_passion: {
+            text: ``,
+            dynamic: function() {
+                if (love >= 5 && obedience >= 2) {
+                    return "good_end_3"; 
+                } else if (love >= 3 && resistance >= 2) {
+                    return "good_end_1"; 
+                } else {
+                    return "bad_end_2"; 
+                }
+            }
+        },
+
+        game_over: {
+            text: `<hr>
+            <h2 style="color: #fff; text-align: center;">感謝玩家參與本遊戲！</h2>
+            <p style="text-align: center; color: #aaa;">在冰冷未知的宇宙深處，人性與獸性、恐懼與愛慾往往只有一線之隔。<br>感謝你陪伴 Kyo 走過這段驚悚、禁忌又激情的旅程。</p>
+            <span class="scare-text" style="display:block; text-align:center; margin-top: 20px;">監控尚未關閉，他還在看著你。</span>`,
+            choices: [
+                { text: "重回起點（再次挑戰其他結局）", target: "start" }
+            ]
+        }
+    };
+
+    // 渲染故事節點的核心函式
+    function renderNode(nodeKey) {
+        const node = storyData[nodeKey];
+        if (!node) return;
+        
+        // 1. 處理動態判定節點
+        if (typeof node.dynamic === "function") {
+            const nextTarget = node.dynamic();
+            renderNode(nextTarget);
+            return;
+        }
+
+        const container = document.getElementById("story-content");
+        const choicesContainer = document.getElementById("choices");
+        
+        // 2. 執行網頁震動效果
+        if (node.effects && node.effects.includes("shake")) {
+            document.body.classList.add("shaking");
+            setTimeout(() => {
+                document.body.classList.remove("shaking");
+            }, 400);
+        }
+
+        // 3. 處理變數變更（累加數值）
+        if (node.vars) {
+            if (node.vars.love) love += node.vars.love;
+            if (node.vars.obedience) obedience += node.vars.obedience;
+            if (node.vars.resistance) resistance += node.vars.resistance;
+        }
+
+        // 更新隱藏狀態列顯示
+        document.getElementById("status-bar").innerHTML = `[ 系統同步率 - 好感: ${love} | 順從: ${obedience} | 反抗: ${resistance} ]`;
+
+        // 4. 寫入文本
+        container.innerHTML = node.text;
+        
+        // 5. 清空舊選項並寫入新按鈕
+        choicesContainer.innerHTML = "";
+        if (node.choices && node.choices.length > 0) {
+            node.choices.forEach(choice => {
+                const btn = document.createElement("button");
+                btn.innerHTML = choice.text;
+                btn.onclick = () => {
+                    renderNode(choice.target);
+                };
+                choicesContainer.appendChild(btn);
+            });
+        }
+
+        // 6. 畫面流暢滾動回頂部
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // 遊戲初始化啟動
+    window.onload = function() {
+        renderNode("start");
+    };
+</script>
+
+</body>
+</html>
